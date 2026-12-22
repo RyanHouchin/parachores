@@ -12,7 +12,7 @@ Say **"wrap up"** at the end of a thread. Parachores finds every loose chore and
 npx skills add RyanHouchin/parachores -g
 ```
 
-Works with Claude Code and Codex. Needs Python 3.9 or newer, and nothing else. No account, no server, no API key.
+Works with Claude Code, Codex and Antigravity. Needs Python 3.9 or newer, and nothing else. No account, no server, no API key.
 
 ## Use it
 
@@ -48,7 +48,7 @@ Short jobs, exact clicks, five to a round. Skydive has no memory of your chats, 
 
 - **It reads the saved chat log, not the agent's memory.** When a long chat gets compacted, the agent forgets, but the log on your computer still has it.
 - **Nothing gets checked off until it's saved.** If something crashes halfway, the next run reads the same messages again.
-- **One list for every thread,** in Claude Code and Codex. Skip a day and the next run catches up.
+- **One list for every thread,** in Claude Code, Codex and Antigravity. Skip a day and the next run catches up.
 
 ## Who does what
 

@@ -20,7 +20,8 @@ class Case(unittest.TestCase):
         self.codex = os.path.join(t, "codex", "sessions", "2026", "01", "02")
         os.makedirs(self.claude); os.makedirs(self.codex)
         self.env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID")}
-        self.env.update(PARACHORES_HOME=self.home, CLAUDE_CONFIG_DIR=os.path.join(t, "claude"),
+        self.env.pop("ANTIGRAVITY_CONVERSATION_ID", None)
+        self.env.update(HOME=t, USERPROFILE=t, PARACHORES_HOME=self.home, CLAUDE_CONFIG_DIR=os.path.join(t, "claude"),
                         CODEX_HOME=os.path.join(t, "codex"), CLAUDE_CODE_SESSION_ID="aaa")
 
     def tearDown(self): self.tmp.cleanup()
@@ -68,6 +69,39 @@ class Reading(Case):
         self.log(say("user", "x " * 5000 + "\nBook the dentist tomorrow.\n" + "b " * 5000))
         out = self.run_it("read", "--all")
         self.assertIn("Book the dentist", out); self.assertIn("left out", out)
+
+    def antigravity(self, chat, *rows, home=".gemini/antigravity", mode="w"):
+        d = os.path.join(self.tmp.name, home, "brain", chat, ".system_generated", "logs"); os.makedirs(d, exist_ok=True)
+        self.log(*rows, name="transcript_full", folder=d, mode=mode)
+
+    def test_antigravity(self):
+        ask = {"step_index": 3, "type": "PLANNER_RESPONSE", "source": "MODEL", "thinking": "The Vercel login expired.",
+               "tool_calls": [{"name": "ask_question", "args": {"questions": [{"question": "Which plan?", "options": ["Pro", "Free"]}]}}]}
+        rows = [{"step_index": 0, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content":
+                 "<USER_REQUEST>\n<t3_code_instructions>app noise</t3_code_instructions>\n<user_request>\nrenew the domain later\n</user_request>\n</USER_REQUEST>\n<ADDITIONAL_METADATA>clock noise</ADDITIONAL_METADATA>"},
+                {"step_index": 1, "type": "GENERIC", "source": "MODEL", "content": "A1: FAKE tool output"},
+                {"step_index": 2, "type": "SYSTEM_MESSAGE", "source": "SYSTEM", "content": "system noise"}, ask,
+                {"step_index": 4, "type": "GENERIC", "source": "MODEL", "content": "Created At: now\nA1: Pro, but I still have to pay"},
+                {"step_index": 5, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "<USER_REQUEST>\ncall the bank\n</USER_REQUEST>"}]
+        self.antigravity("me", *rows, home=".t3/userdata/providers/antigravity/x/antigravity-acp"); self.antigravity("other", rows[-1])
+        del self.env["CLAUDE_CODE_SESSION_ID"]; self.env["ANTIGRAVITY_CONVERSATION_ID"] = "me"
+        out = self.run_it("read")
+        for text in ("renew the domain", "Vercel login expired", "Asked: Which plan?", "Answered: Pro, but I still", "call the bank"): self.assertIn(text, out)
+        self.assertNotIn("noise", out); self.assertNotIn("FAKE", out); self.assertEqual(out.count("=== THREAD"), 1)
+
+    def test_antigravity_answer_right_after_a_break_between_readings(self):
+        ask = {"step_index": 1, "type": "PLANNER_RESPONSE", "tool_calls": [{"name": "ask_question", "args": {"questions": [{"question": "Keep it?"}]}}]}
+        self.antigravity("me", ask); self.env["ANTIGRAVITY_CONVERSATION_ID"] = "me"; del self.env["CLAUDE_CODE_SESSION_ID"]
+        self.run_it("read"); self.save(ticket=1)
+        self.antigravity("me", {"step_index": 2, "type": "GENERIC", "content": "A1: Cancel it for me"}, mode="a")
+        self.assertIn("Answered: Cancel it", self.run_it("read"))
+
+    def test_antigravity_helpers_are_skipped(self):
+        row = lambda t: {"step_index": 0, "type": "USER_INPUT", "source": "USER_EXPLICIT", "content": t}
+        self.antigravity("boss", row("real words")); self.antigravity("kid", row("helper words"))
+        d = os.path.join(self.tmp.name, ".gemini/antigravity/brain/boss/.system_generated/subagents"); os.makedirs(d)
+        with open(os.path.join(d, "kid.json"), "w") as f: f.write("{}")
+        out = self.run_it("read", "--all"); self.assertIn("real words", out); self.assertNotIn("helper words", out)
 
     def test_only_the_exact_thread_is_picked(self):
         self.log(say("user", "right one")); self.log(say("user", "wrong one"), name="baaa")

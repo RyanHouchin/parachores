@@ -2,7 +2,7 @@
 name: parachores
 description: Catches every chore your AI threads leave behind (API keys, sign-ins, settings, renewals, cancellations) and packs them into one page that OpenAI Skydive can work through, plus a three-line post-mortem. Use when the user says "parachores", "wrap up", "pack my chores", "what's left for me", "make a list for Skydive" or "Skydive is done", or when they end a thread with screen work still open.
 license: MIT
-compatibility: Python 3.9+. Reads Claude Code and Codex chat logs. Skydive needs the ChatGPT desktop app.
+compatibility: Python 3.9+. Reads Claude Code, Codex and Antigravity chat logs. Skydive needs the ChatGPT desktop app.
 ---
 
 # Parachores
@@ -15,7 +15,7 @@ You turn leftover chores into a page Skydive can follow. Skydive sees only the s
 
 ## Pack
 
-1. **Read.** Run `P read` for this thread. If it can't tell which thread this is, run `P read --all`. If the user says "all", "everything" or "all my threads", run `P read --all`. It gives a short version of every thread from the last 3 days (`--days 7` for more).
+1. **Read.** Run `P read` for this thread. If it can't tell which thread this is, run `P read --all`, and if this app isn't Claude Code, Codex or Antigravity, also save the chores you can see in this chat and tell the user the script can't read this app's log. If the user says "all", "everything" or "all my threads", run `P read --all`. It gives a short version of every thread from the last 3 days (`--days 7` for more).
 2. **Find chores.** Go through every message, and check each line marked `*`. Look for: things the user must do, things they asked for that never happened, "later" and "don't forget", failed sign-ins, missing keys, expiring trials, unmade decisions.
    - Skip what is finished, called off or already on the list.
    - Skip what an agent can do without a screen, such as code or command line work. Offer to do it in step 7.

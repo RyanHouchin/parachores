@@ -10,12 +10,13 @@
 
 Python 3.9+, no packages, no network. Everything stays in ~/Parachores.
 """
-import argparse, glob, json, locale, os, re, sqlite3, subprocess, sys, time
+import argparse, functools, glob, json, locale, os, re, sqlite3, subprocess, sys, time
 from urllib.parse import urlsplit
 
 HOME = os.path.expanduser(os.environ.get("PARACHORES_HOME", "~/Parachores"))
 CLAUDE = os.path.join(os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR", "~/.claude")), "projects")
 CODEX = os.path.join(os.path.expanduser(os.environ.get("CODEX_HOME", "~/.codex")), "sessions")
+ANTIGRAVITY = [os.path.expanduser(p) for p in ("~/.gemini/antigravity*", "~/.t3/userdata/providers/antigravity/*/antigravity-acp")]
 CHUNK = 24000      # characters per reading, so no app cuts the output short
 ROUND = 5          # jobs per Skydive round
 MAX_STEPS = 6
@@ -127,7 +128,26 @@ def is_answer(d):
     return bool(asked) and all(a in asked for a in d["answers"])
 
 
-def message(line):
+def antigravity(d, state):
+    """One Antigravity log line -> (who, text). Notes and tool output go in the same log, so only known kinds count."""
+    kind, step, text = d.get("type"), d.get("step_index"), d.get("content") or ""
+    if kind == "USER_INPUT" and d.get("source") == "USER_EXPLICIT":
+        for tag in ("user_request", "USER_REQUEST"):                      # T3 Code adds its own wrapper inside
+            inside = re.search(r"<%s>(.*)</%s>" % (tag, tag), text, re.S)
+            if inside:
+                return "user", inside.group(1)
+        return "user", text
+    if kind == "PLANNER_RESPONSE":
+        questions = [q.get("question") or "" for t in d.get("tool_calls") or [] if t.get("name") == "ask_question"
+                     for q in (t.get("args") or {}).get("questions") or [] if isinstance(q, dict)]
+        state["answer"] = step + 1 if questions and isinstance(step, int) and len(d["tool_calls"]) == 1 else None
+        return "assistant", "\n".join([text, (d.get("thinking") or "")[:600]] + ["Asked: " + q for q in questions])
+    if kind == "GENERIC" and step is not None and step == state.get("answer"):    # the user's reply to a clickable question
+        return "user", "\n".join("Answered: " + l for l in re.findall(r"^A\d+: (.*)", text, re.M))
+    return "", None
+
+
+def message(line, state=None):
     """One log line -> (who, text). Tool output and summaries never get through."""
     try:
         d = json.loads(line)
@@ -152,6 +172,8 @@ def message(line):
         p = d.get("payload") or {}
         if p.get("type") == "message" and p.get("role") in ("user", "assistant"):
             who, body = p["role"], p.get("content")
+    elif "step_index" in d:
+        who, body = antigravity(d, {} if state is None else state)
     text = plain(body) if body else ""
     if not text:
         return None
@@ -159,8 +181,16 @@ def message(line):
     return ("USER" if who == "user" else "AGENT"), text
 
 
+@functools.lru_cache(maxsize=None)
+def antigravity_helpers(brain):
+    return {os.path.basename(f)[:-5] for f in glob.glob(os.path.join(brain, "*", ".system_generated", "subagents", "*.json"))}
+
+
 def is_helper(path):
     """True for logs of sub-agents. Their boss thread already carries what matters."""
+    if os.path.basename(path) == "transcript_full.jsonl":                 # brain/<chat id>/.system_generated/logs/
+        chat = os.path.dirname(os.path.dirname(os.path.dirname(path)))
+        return os.path.basename(chat) in antigravity_helpers(os.path.dirname(chat))
     if os.sep + "subagents" + os.sep in path:
         return True
     if path.startswith(CODEX):
@@ -174,13 +204,16 @@ def is_helper(path):
 
 def logs():
     found = glob.glob(os.path.join(CLAUDE, "*", "*.jsonl")) + glob.glob(os.path.join(CODEX, "**", "*.jsonl"), recursive=True)
+    for home in ANTIGRAVITY:
+        found += glob.glob(os.path.join(home, "brain", "*", ".system_generated", "logs", "transcript_full.jsonl"))
     return sorted(found, key=os.path.getmtime, reverse=True)
 
 
 def this_thread(files):
-    claude, codex = os.environ.get("CLAUDE_CODE_SESSION_ID"), os.environ.get("CODEX_THREAD_ID")
+    claude, codex, agy = map(os.environ.get, ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "ANTIGRAVITY_CONVERSATION_ID"))
     mine = [f for f in files if (claude and os.path.basename(f) == claude + ".jsonl")
-            or (codex and f.startswith(CODEX) and f.endswith("-%s.jsonl" % codex))]
+            or (codex and f.startswith(CODEX) and f.endswith("-%s.jsonl" % codex))
+            or (agy and f.endswith(os.path.join(os.sep + agy, ".system_generated", "logs", "transcript_full.jsonl")))]
     return mine or sys.exit("Can't tell which thread this is. Run: read --all")
 
 
@@ -191,8 +224,11 @@ def starred(text):
 def next_reading(path, start, short=False):
     """Messages after byte `start`, up to one chunk. Returns (text, new position, reached the end).
     short: the user's words, plus only the marked lines and the last message from the agent."""
-    out, size, last = [], 0, ""
+    out, size, last, state = [], 0, "", {}
     with open(path, "rb") as f:
+        if start:                                       # the line just before may be the question this part answers
+            f.seek(max(0, start - 200_000))
+            message(f.read(start - f.tell()).rstrip(b"\n").split(b"\n")[-1].decode("utf-8", "replace"), state)
         f.seek(start)
         pos = start
         while True:
@@ -201,7 +237,7 @@ def next_reading(path, start, short=False):
                 if last:
                     out.append("AGENT, last message:\n  " + last[-1500:].replace("\n", "\n  "))
                 return "\n\n".join(out), pos, True
-            m = message(raw.decode("utf-8", "replace")) if len(raw) < 20_000_000 else None
+            m = message(raw.decode("utf-8", "replace"), state) if len(raw) < 20_000_000 else None
             if m:
                 who, text = m
                 if short and who == "AGENT":
