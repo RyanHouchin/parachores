@@ -18,7 +18,6 @@ CLAUDE = os.path.join(os.path.expanduser(os.environ.get("CLAUDE_CONFIG_DIR", "~/
 CODEX = os.path.join(os.path.expanduser(os.environ.get("CODEX_HOME", "~/.codex")), "sessions")
 ANTIGRAVITY = [os.path.expanduser(p) for p in ("~/.gemini/antigravity*", "~/.t3/userdata/providers/antigravity/*/antigravity-acp")]
 CHUNK = 24000      # characters per reading, so no app cuts the output short
-ROUND = 5          # jobs per Skydive round
 MAX_STEPS = 6
 
 # ---------- secrets ----------
@@ -429,8 +428,8 @@ def cmd_add(a):
 # ---------- the page ----------
 
 RULES = """RULES FOR SKYDIVE
-"Do my chores" means: do the first round on this page that has no results yet.
-1. Do the jobs in order, one round at a time. Do only what the steps say.
+"Do my chores" means: do every job on this page that has no result yet.
+1. Do the jobs in order, without stopping in between. Do only what the steps say.
 2. After each job, add one line at the very bottom of this page, then save the page:
      J1 DONE
      J1 READY
@@ -545,10 +544,7 @@ def cmd_page(a):
 
     page = ["PARACHORES: %d job%s for Skydive" % (len(jobs), "" if len(jobs) == 1 else "s"), ""]
     page.append(RULES)
-    for n in range(0, len(jobs), ROUND):
-        page += ["=" * 20 + " ROUND %d " % (n // ROUND + 1) + "=" * 20, ""]
-        page += [job(c) + "\n" for c in jobs[n:n + ROUND]]
-        page += ["END OF ROUND %d. Stop here.\n" % (n // ROUND + 1)]
+    page += [job(c) + "\n" for c in jobs]
     path = write("PARACHORES.txt", "\n".join(page + [REPORT, "", ""]))
 
     you = []
@@ -568,7 +564,7 @@ def cmd_page(a):
     if not closed:
         print("If an older Parachores page is still open, close it without saving and open the new one.")
     if jobs:
-        print('Say to Skydive: "Do my chores."%s' % (" Say it again for each round." if len(jobs) > ROUND else ""))
+        print('Say to Skydive: "Do my chores."')
         if not a.no_open and sys.platform == "darwin":
             subprocess.run(["open", "-e", path], check=False)
         elif not a.no_open and os.name == "nt":

@@ -224,13 +224,13 @@ class Page(Case):
     def report(self, text):
         with open(os.path.join(self.home, "PARACHORES.txt"), "a") as f: f.write(text)
 
-    def test_rounds_and_last_click(self):
+    def test_one_line_runs_every_job(self):
         self.save(*[dict(JOB, title="Job %d" % i) for i in range(6)],
                   dict(JOB, title="New password", steps=["Open Security"], you_finish="Type the new password", urgent=True))
         out = self.run_it("page", "--no-open")
-        self.assertIn('"Do my chores." Say it again for each round.', out)
+        self.assertTrue(out.rstrip().endswith('Say to Skydive: "Do my chores."'), out)
         page = self.file("PARACHORES.txt")
-        self.assertIn("ROUND 2", page); self.assertIn('"Do my chores" means', page); self.assertIn("Account: sam@example.com", page)
+        self.assertNotIn("ROUND", page); self.assertIn("do every job on this page", page); self.assertIn("Account: sam@example.com", page)
         self.assertNotIn("sign in", page.lower()); self.assertNotIn("password manager", page)
         self.assertIn("STOP HERE", page); self.assertIn("Left for the human: Type the new password", page)
         self.assertIn("Type the new password", self.file("YOU.txt"))

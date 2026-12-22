@@ -2,6 +2,10 @@
 
 **Your AI agents do the work, then hand you the chores. Parachores hands them to Skydive.**
 
+[![Parachores packs every chore from an AI chat onto one page, then Skydive does them](https://raw.githubusercontent.com/RyanHouchin/parachores/media/parachores.webp)](https://ryanhouchin.github.io/parachores/)
+
+[▶ Watch it with sound (54 seconds)](https://ryanhouchin.github.io/parachores/)
+
 Make this API key. Sign in to that thing again. Update the card before the domain expires. Every AI thread leaves a few of these behind, and they get buried in the chat or lost when it gets compacted.
 
 Say **"wrap up"** at the end of a thread. Parachores finds every loose chore and packs them into one page. Open [Skydive](https://openai.com/index/meet-skydive/), say one sentence, and go get a coffee.
@@ -16,8 +20,8 @@ Works with Claude Code, Codex and Antigravity. Needs Python 3.9 or newer, and no
 
 ## Use it
 
-1. **End of a thread:** say "wrap up" or `/parachores`. Say "wrap up all my threads" to catch the last few days at once.
-2. **Read the page** that opens.
+1. **End of a thread:** type `/parachores`, or say "wrap up". Add "all" (`/parachores all`) to catch every chat from the last 3 days.
+2. **Read the page** that opens, and leave it open. That is what Skydive reads.
 3. **Open Skydive** (Control + Space on a Mac) and say: *"Do my chores."*
 4. **Make the last clicks.** They're in `YOU.txt`.
 5. **Back in your agent,** say "Skydive is done". Finished jobs drop off the list. Stuck ones tell you why.
@@ -42,7 +46,7 @@ Account: sam
 Done when: The button shows the repo is ignored
 ```
 
-Short jobs, exact clicks, five to a round. Skydive has no memory of your chats, so the page tells it everything.
+Short jobs, exact clicks. Skydive has no memory of your chats, so the page tells it everything.
 
 ## Why it doesn't forget
 
