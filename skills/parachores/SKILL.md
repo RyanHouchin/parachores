@@ -50,10 +50,10 @@ P save <<'JSON'
 JSON
 ```
 
-- **`who`:** `skydive` for anything on a screen, even password changes, because it can open the right form for the user. `you` for decisions, phone calls, the real world, and chores that are only a sign-in. A `you` chore only needs a title and a why.
+- **`who`:** `skydive` for anything on a screen, even password changes, because it can open the right form for the user. `you` for decisions, phone calls and the real world. A `you` chore only needs a title and a why.
 - **`start`:** the exact `https://` page, or `App: System Settings`. Use a link from the chat or one you are sure of. Otherwise use the site's home page and make finding the setting step 1.
 - **`account`:** which login. `none` if it needs no login or makes a new account, `unknown` if you aren't sure. Never guess.
-- **`steps`:** 1 to 6, one click or field each, with exact names and values. Split anything longer, and save the parts in order. Never write a step for signing in: the page already tells the user where to sign in first.
+- **`steps`:** 1 to 6, one click or field each, with exact names and values. Split anything longer, and save the parts in order. Skydive handles signing in itself, so leave that out unless it is the whole chore.
 - **`done_when`:** something visible on screen that proves it worked.
 - **`you_finish`:** the last click, kept for the human. It replaces `done_when`. Required for anything with a password, two-factor, a key, money, sending, publishing, cancelling or deleting. End the steps right before that click. The script catches common slips, not all of them, so check each job yourself. Say what to click and where. It shows on the page and in the user's own list.
 - **Passwords and keys:** never write one down anywhere. Say where it lives.

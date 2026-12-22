@@ -17,8 +17,8 @@ Works with Claude Code, Codex and Antigravity. Needs Python 3.9 or newer, and no
 ## Use it
 
 1. **End of a thread:** say "wrap up" or `/parachores`. Say "wrap up all my threads" to catch the last few days at once.
-2. **Read the page** that opens, and sign in to the sites it lists at the top.
-3. **Open Skydive** (Control + Space on a Mac) and say: *"Do round one on the Parachores page."*
+2. **Read the page** that opens.
+3. **Open Skydive** (Control + Space on a Mac) and say: *"Do my chores."*
 4. **Make the last clicks.** They're in `YOU.txt`.
 5. **Back in your agent,** say "Skydive is done". Finished jobs drop off the list. Stuck ones tell you why.
 
