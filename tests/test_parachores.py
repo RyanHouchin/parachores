@@ -179,6 +179,16 @@ class Saving(Case):
                 self.assertIn(want, out); self.assertNotIn(FAKE, out)
         self.assertIn("Nothing on the list", self.run_it("list"))
 
+    def test_a_form_is_never_left_half_done(self):
+        form = dict(JOB, steps=["Click Apply"], answers={"Company": "Sam LLC"}, ask="Tick the terms box, then click Submit"); form.pop("done_when", None)
+        cases = {"half-done form": {"ask": "", "you_finish": "Answer the question about other accounts, then click Submit"},
+                 "not both": {"you_finish": "Click Save"}, "move it to ask": {"steps": ["Click Submit"]}, "with no empty ones": {"answers": {"Company": ""}},
+                 "is private": {"answers": {"Tax ID": "see the letter"}}, "ask mentions": {"ask": "Click Pay now"},
+                 "command line": {"answers": {"Notes": "run curl"}}, "20 answers": {"answers": {"Q%d" % i: "x" for i in range(21)}}}
+        for want, change in cases.items():
+            with self.subTest(want): self.assertIn(want, self.save(dict(form, **change), ok=False))
+        self.save(form)
+
     def test_all_or_nothing(self):
         self.save(JOB, dict(JOB, id="J99"), ok=False)
         self.assertIn("Nothing on the list", self.run_it("list"))
@@ -249,6 +259,16 @@ class Page(Case):
         self.assertNotIn("SKYDIVE REPORTED", self.run_it("page", "--no-open"))
         self.report("J3 DONE\n"); self.run_it("page", "--no-open")
         self.assertNotIn("J3.", self.file("PARACHORES.txt"))
+
+    def test_skydive_asks_before_it_submits(self):
+        form = dict(JOB, answers={"Company": "Sam LLC"}, ask="Click Submit")
+        self.save(form, form, dict(JOB, you_finish="Click Save")); self.run_it("page", "--no-open")
+        page = self.file("PARACHORES.txt")
+        self.assertIn("  - Company: Sam LLC", page); self.assertIn("ASK FIRST. With a clear yes from the human: Click Submit", page)
+        self.assertIn("SKYDIVE WILL ASK YOU", self.file("YOU.txt"))
+        self.report("J1 READY\nJ2 READY\nJ3 READY\nJ1 DONE\nJ3 DONE\n"); self.run_it("page", "--no-open")
+        left = self.run_it("list")
+        self.assertNotIn("J1 ", left); self.assertIn("J2 ", left); self.assertIn("J3 ", left)    # J3 is the human's click, so it stays
 
     def test_report_cannot_close_what_is_not_skydives(self):
         self.save(JOB, dict(JOB, you_finish="Click Save"), {"title": "Call dentist", "who": "you"})

@@ -23,7 +23,7 @@ Works with Claude Code, Codex and Antigravity. Needs Python 3.9 or newer, and no
 1. **End of a thread:** type `/parachores`, or say "wrap up". Add "all" (`/parachores all`) to catch every chat from the last 3 days.
 2. **Read the page** that opens, and leave it open. That is what Skydive reads.
 3. **Open Skydive** (Control + Space on a Mac) and say: *"Do my chores."*
-4. **Make the last clicks.** They're in `YOU.txt`.
+4. **Say yes or no** when Skydive asks before it submits a form. Then make the last clicks that are only yours, like Buy. They're in `YOU.txt`.
 5. **Back in your agent,** say "Skydive is done". Finished jobs drop off the list. Stuck ones tell you why.
 
 ## What Skydive sees
@@ -46,6 +46,8 @@ Account: sam
 Done when: The button shows the repo is ignored
 ```
 
+Forms come with their answers, so Skydive fills in the whole thing and asks you before it clicks Submit. Your agent collects those answers from you first.
+
 Short jobs, exact clicks. Skydive has no memory of your chats, so the page tells it everything.
 
 ## Why it doesn't forget
@@ -58,7 +60,7 @@ Short jobs, exact clicks. Skydive has no memory of your chats, so the page tells
 
 | | |
 |---|---|
-| **Skydive** | Opens the page, fills in the form, flips the setting |
+| **Skydive** | Opens the page, fills in the whole form, flips the setting. Asks you before it submits or agrees to anything |
 | **You** | The last click on anything with a password, a key, money, sending, cancelling or deleting |
 | **Your agent** | Anything that never needed a screen |
 
