@@ -1,5 +1,10 @@
-"""Run: python3 -m unittest discover tests"""
-import json, os, subprocess, sys, tempfile, unittest
+"""Run python3 -m unittest discover tests.
+
+Set PARACHORES_TEST_SUBPROCESS=1 to repeat every CLI call in a fresh interpreter.
+"""
+import importlib.util, io, json, os, subprocess, sys, tempfile, unittest
+from contextlib import ExitStack, closing
+from unittest.mock import patch
 
 SCRIPT = os.path.join(os.path.dirname(__file__), "..", "skills", "parachores", "scripts", "parachores.py")
 FAKE = "sk-" + "proj-Ab12Cd34Ef56Gh78Ij90"      # made up, split so scanners stay quiet
@@ -23,13 +28,47 @@ class Case(unittest.TestCase):
         self.env.pop("ANTIGRAVITY_CONVERSATION_ID", None)
         self.env.update(HOME=t, USERPROFILE=t, PARACHORES_HOME=self.home, CLAUDE_CONFIG_DIR=os.path.join(t, "claude"),
                         CODEX_HOME=os.path.join(t, "codex"), CLAUDE_CODE_SESSION_ID="aaa")
+        self.cli = None
+        if self.env.get("PARACHORES_TEST_SUBPROCESS") != "1":
+            # Resolve the script's home directories afresh for each test.
+            spec = importlib.util.spec_from_file_location("parachores", SCRIPT)
+            self.cli = importlib.util.module_from_spec(spec)
+            with patch.object(os, "environ", self.env):
+                spec.loader.exec_module(self.cli)
 
     def tearDown(self): self.tmp.cleanup()
 
     def run_it(self, *args, stdin="", ok=True):
-        r = subprocess.run([sys.executable, SCRIPT, *args], input=stdin, capture_output=True, text=True, env=self.env)
-        self.assertEqual(r.returncode == 0, ok, r.stdout + r.stderr)
-        return r.stdout + r.stderr
+        if self.cli is None:
+            r = subprocess.run([sys.executable, SCRIPT, *args], input=stdin, capture_output=True, text=True, env=self.env)
+            code, output = r.returncode, r.stdout + r.stderr
+        else:
+            code, output = self.in_process(args, stdin)
+        self.assertEqual(code == 0, ok, output)
+        return output
+
+    def in_process(self, args, stdin):
+        # main() reads stdin.buffer and reconfigures the output streams.
+        with ExitStack() as stack:
+            def stream(data=b""):
+                return stack.enter_context(io.TextIOWrapper(io.BytesIO(data), encoding="utf-8", write_through=True))
+
+            out, err = stream(), stream()
+            stack.enter_context(patch.multiple(sys, argv=[SCRIPT, *args], stdin=stream(stdin.encode()), stdout=out, stderr=err))
+            stack.enter_context(patch.object(os, "environ", self.env))
+            # Reset the process-local state that would go away on CLI exit.
+            self.cli.antigravity_helpers.cache_clear()
+            connect = self.cli.db
+            stack.enter_context(patch.object(self.cli, "db", lambda: stack.enter_context(closing(connect()))))
+            code = 0
+            try:
+                self.cli.main()
+            except SystemExit as exc:
+                code = 0 if exc.code is None else exc.code
+                if not isinstance(code, int):
+                    print(exc.code, file=err)
+                    code = 1
+            return code, (out.buffer.getvalue() + err.buffer.getvalue()).decode()
 
     def save(self, *chores, ok=True, **more):
         return self.run_it("save", stdin=json.dumps(dict({"chores": list(chores)}, **more)), ok=ok)
