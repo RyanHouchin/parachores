@@ -226,9 +226,10 @@ def next_reading(path, start, short=False):
     short: the user's words, plus only the marked lines and the last message from the agent."""
     out, size, last, state = [], 0, "", {}
     with open(path, "rb") as f:
-        if start:                                       # the line just before may be the question this part answers
+        # Only Antigravity needs the previous question to interpret a reply at the boundary.
+        if start and os.path.basename(path) == "transcript_full.jsonl":
             f.seek(max(0, start - 200_000))
-            message(f.read(start - f.tell()).rstrip(b"\n").split(b"\n")[-1].decode("utf-8", "replace"), state)
+            message(f.read(start - f.tell()).rstrip(b"\n").rsplit(b"\n", 1)[-1].decode("utf-8", "replace"), state)
         f.seek(start)
         pos = start
         while True:
