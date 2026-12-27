@@ -202,19 +202,48 @@ def is_helper(path):
     return False
 
 
-def logs():
-    found = glob.glob(os.path.join(CLAUDE, "*", "*.jsonl")) + glob.glob(os.path.join(CODEX, "**", "*.jsonl"), recursive=True)
-    for home in ANTIGRAVITY:
-        found += glob.glob(os.path.join(home, "brain", "*", ".system_generated", "logs", "transcript_full.jsonl"))
-    return sorted(found, key=os.path.getmtime, reverse=True)
-
-
-def this_thread(files):
+def log_paths(all_threads):
+    """Match literal session IDs before looking up file metadata. Never put IDs into a glob."""
     claude, codex, agy = map(os.environ.get, ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "ANTIGRAVITY_CONVERSATION_ID"))
-    mine = [f for f in files if (claude and os.path.basename(f) == claude + ".jsonl")
-            or (codex and f.startswith(CODEX) and f.endswith("-%s.jsonl" % codex))
-            or (agy and f.endswith(os.path.join(os.sep + agy, ".system_generated", "logs", "transcript_full.jsonl")))]
-    return mine or sys.exit("Can't tell which thread this is. Run: read --all")
+    if all_threads or claude:
+        for path in glob.iglob(os.path.join(CLAUDE, "*", "*.jsonl")):
+            if all_threads or os.path.basename(path) == claude + ".jsonl":
+                yield path
+    if all_threads or codex:
+        for path in glob.iglob(os.path.join(CODEX, "**", "*.jsonl"), recursive=True):
+            if all_threads or os.path.basename(path).endswith("-%s.jsonl" % codex):
+                yield path
+    if all_threads or agy:
+        for home in ANTIGRAVITY:
+            for chat in glob.iglob(os.path.join(home, "brain", "*")):
+                if all_threads or os.path.basename(chat) == agy:
+                    yield os.path.join(chat, ".system_generated", "logs", "transcript_full.jsonl")
+
+
+def waiting_logs(con, all_threads, days):
+    checked = dict(con.execute("SELECT path, bytes FROM checked")) if all_threads else {}
+    cutoff = time.time() - days * 86400
+    matched = False
+    waiting = []
+    for path in log_paths(all_threads):
+        try:
+            info = os.stat(path)
+        except (FileNotFoundError, NotADirectoryError):  # Some Antigravity chats have no transcript.
+            continue
+        matched = True
+        if all_threads:
+            if not info.st_mtime > cutoff:
+                continue
+            start = checked.get(path, 0)
+        else:
+            row = con.execute("SELECT bytes FROM checked WHERE path=?", (path,)).fetchone()
+            start = row[0] if row else 0
+        # Identifying Codex helpers opens the log. Do that only for logs with work left.
+        if info.st_size != start and not (all_threads and is_helper(path)):
+            waiting.append((info.st_mtime, path, start))
+    if not all_threads and not matched:
+        sys.exit("Can't tell which thread this is. Run: read --all")
+    return sorted(waiting, key=lambda item: item[0], reverse=True)
 
 
 def starred(text):
@@ -256,16 +285,10 @@ def next_reading(path, start, short=False):
 
 
 def cmd_read(a):
-    con, files = db(), logs()
-    if a.all:
-        files = [f for f in files if time.time() - os.path.getmtime(f) < a.days * 86400 and not is_helper(f)]
-    else:
-        files = this_thread(files)
-    done = dict(con.execute("SELECT path, bytes FROM checked"))
-    waiting = [f for f in files if os.path.getsize(f) != done.get(f, 0)]
+    con = db()
+    waiting = waiting_logs(con, a.all, a.days)
     parts, spots, size, left = [], {}, 0, 0
-    for i, path in enumerate(waiting):
-        start = done.get(path, 0)
+    for i, (_, path, start) in enumerate(waiting):
         if start > os.path.getsize(path):               # the log was replaced, so read it again
             start = 0
         text, pos, ended = next_reading(path, start, a.all)
