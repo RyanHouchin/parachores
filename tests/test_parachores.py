@@ -153,6 +153,20 @@ class Reading(Case):
         self.assertGreater(parts, 2)
         for i in range(60): self.assertEqual(seen.count("chore number %d. " % i), 1)
 
+    def test_hyphens_in_secret_labels_and_ordinary_text(self):
+        prefix = "long-name-" * 500
+        self.log(say("user", prefix + "api-key=example123\n"
+                     "--my-TOKEN: 'sample456'\n"
+                     "café-service-password is sample789\n"
+                     "the sign-in-password is expired.\n"
+                     "https://example.com/" + prefix + "public"))
+        out = self.run_it("read")
+        for hidden in ("example123", "sample456", "sample789"):
+            self.assertNotIn(hidden, out)
+        for kept in (prefix + "api-key=[hidden]", "--my-TOKEN: '[hidden]'", "café-service-password is [hidden]",
+                     "the sign-in-password is expired.", "https://example.com/" + prefix + "public"):
+            self.assertIn(kept, out)
+
     def test_secrets_are_hidden_but_links_survive(self):
         link = "https://drive.google.com/drive/folders/1-d7BFCCvziwXdKF2w2AbCdEfGhIjKlMn"
         self.log(say("user", "pwd: sunshine, my password is moonlight. Or my password is safe!2027 maybe. The login password is expired. key %s password: hunter2! and https://x.com/cb?token=abc123456 see %s" % (FAKE, link)))

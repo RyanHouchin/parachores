@@ -28,7 +28,8 @@ KEYS = re.compile(
     r"|\b(?:sk|pk|rk)[-_][A-Za-z0-9_-]{16,}|\bgh[a-z]_[A-Za-z0-9]{20,}|\bgithub_pat_\w{20,}"
     r"|\bA[KS]IA[A-Z0-9]{16}\b|\bAIza[\w-]{30,}|\bxox[a-z]-[\w-]{10,}|\bxai-\w{20,}|\bre_\w{16,}"
     r"|\beyJ[\w-]{10,}\.[\w-]{10,}(?:\.[\w-]+)?", re.S)
-LABEL = r"(?i)(\b[\w-]*(?:api[ _-]?key|token|secret|password|passwd|pwd|passcode|credential)s?[\"']?\s*"
+# Try each label once. A word boundary would restart the same scan at every hyphen.
+LABEL = r"(?i)((?<![\w-])[\w-]*(?:api[ _-]?key|token|secret|password|passwd|pwd|passcode|credential)s?[\"']?\s*"
 LABELLED = re.compile(LABEL + r"[:=]\s*[\"'`]?)([^\s\"'`,;]{4,})")
 SPOKEN = re.compile(LABEL + r"is\s+[\"'`]?)(?!(?:expired|wrong|missing|saved|stored|needed|required|invalid|incorrect|leaked|exposed|empty"
                     r"|still|already|only|being|there|here|your|weak|reset|gone|safe|hidden|visible|blank|ready|working|from|with|this|that)[.,;:!?)]*(?:\s|$))([^\s\"'`,;]{4,})")
