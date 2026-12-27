@@ -218,6 +218,24 @@ class Reading(Case):
         self.save({"title": "no who"}, ticket=1, ok=False)
         self.assertIn("first chore", self.run_it("read"))
 
+    def test_resume_skips_checked_bytes_except_for_antigravity(self):
+        import io, runpy
+        from unittest.mock import patch
+
+        read = runpy.run_path(SCRIPT)["next_reading"]
+        for name, record in (("aaa.jsonl", say("user", "next chore")),
+                             ("rollout-123.jsonl", {"type": "response_item", "payload":
+                              {"type": "message", "role": "user", "content": "next chore"}})):
+            with self.subTest(name=name):
+                prefix = b'{"type":"ignored"}\n' * 10000
+                row = (json.dumps(record) + "\n").encode()
+                with io.BytesIO(prefix + row) as log, patch("builtins.open", return_value=log):
+                    with patch.object(log, "read", side_effect=AssertionError("reread checked bytes")):
+                        text, pos, ended = read(name, len(prefix))
+                self.assertIn("next chore", text)
+                self.assertEqual(pos, len(prefix) + len(row))
+                self.assertTrue(ended)
+
     def test_long_threads_come_in_parts_and_nothing_is_lost(self):
         self.log(*[say("user", "chore number %d. " % i + "word " * 400) for i in range(60)])
         seen, parts = "", 0
